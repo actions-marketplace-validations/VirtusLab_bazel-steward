@@ -17,6 +17,10 @@ import org.virtuslab.bazelsteward.bazel.rules.BazelRulesExtractor
 import org.virtuslab.bazelsteward.bazel.rules.GithubRulesResolver
 import org.virtuslab.bazelsteward.bazel.version.BazelUpdater
 import org.virtuslab.bazelsteward.bazel.version.BazelVersionDependencyKind
+import org.virtuslab.bazelsteward.bzlmod.BzlModDataExtractor
+import org.virtuslab.bazelsteward.bzlmod.BzlModDependencyKind
+import org.virtuslab.bazelsteward.bzlmod.BzlModRepository
+import org.virtuslab.bazelsteward.config.repo.MavenConfig
 import org.virtuslab.bazelsteward.config.repo.RepoConfigParser
 import org.virtuslab.bazelsteward.core.Environment
 import org.virtuslab.bazelsteward.core.FileFinder
@@ -37,13 +41,19 @@ object AppBuilder {
   fun fromArgs(args: Array<String>, env: Environment): App {
     val parser = ArgParser("bazel-steward")
     val repository by parser.argument(ArgType.String, description = "Location of the local repository to scan")
-      .optional().default(".")
+      .optional()
     val github by parser.option(ArgType.Boolean, description = "Run as a github action").default(false)
     val noRemote by parser.option(
       ArgType.Boolean,
       description = "Do not push to remote",
       fullName = "no-remote",
       shortName = "n",
+    ).default(false)
+    val analyzeOnly by parser.option(
+      ArgType.Boolean,
+      description = "Only analyze what updates are needed",
+      fullName = "analyze-only",
+      shortName = "a",
     ).default(false)
     val updateAllPullRequests by parser.option(
       ArgType.Boolean,
@@ -69,7 +79,9 @@ object AppBuilder {
 
     parser.parse(args)
 
-    val repositoryRoot = Path(repository).let { if (github) GithubPlatform.resolveRepoPath(env, it) else it }
+    val repositoryRoot = repository?.let { Path(it) }
+      ?: (if (github) GithubPlatform.resolveRepoPath(env, Path(".")) else Path("."))
+
     val gitClient = GitClient(repositoryRoot)
     val baseBranchName = baseBranch ?: runBlocking {
       gitClient.run("rev-parse", "--abbrev-ref", "HEAD").trim()
@@ -85,11 +97,13 @@ object AppBuilder {
     )
     logger.info { appConfig }
 
-    val repoConfig = runBlocking { RepoConfigParser().load(configPath?.let { Path(it) }, repositoryRoot, noInternalConfig) }
-    val mavenDataExtractor = MavenDataExtractor(appConfig.workspaceRoot)
+    val repoConfig =
+      runBlocking { RepoConfigParser().load(configPath?.let { Path(it) }, repositoryRoot, noInternalConfig) }
+    val mavenConfig = repoConfig.maven ?: MavenConfig()
+    val mavenDataExtractor = MavenDataExtractor(appConfig.workspaceRoot, mavenConfig.repositoryName)
     val mavenRepository = MavenRepository()
     val updateLogic = UpdateLogic()
-    val gitOperations = GitOperations(appConfig.workspaceRoot, appConfig.baseBranch)
+    val gitOperations = runBlocking { GitOperations.resolve(appConfig.workspaceRoot, appConfig.baseBranch) }
     val gitPlatform = if (github) {
       GithubPlatform.create(env, appConfig.baseBranch, appConfig.gitAuthor)
     } else {
@@ -110,8 +124,11 @@ object AppBuilder {
     val githubRulesResolver = GithubRulesResolver(githubApi)
     val fileFinder = FileFinder(appConfig.workspaceRoot)
 
+    val bzlModDataExtractor = BzlModDataExtractor(appConfig.workspaceRoot)
+    val bzlModRepository = BzlModRepository()
     val dependencyKinds = listOf(
       BazelVersionDependencyKind(bazelUpdater),
+      BzlModDependencyKind(bzlModDataExtractor, bzlModRepository),
       BazelRulesDependencyKind(bazelRulesExtractor, githubRulesResolver),
       MavenDependencyKind(mavenDataExtractor, mavenRepository),
     )
@@ -123,10 +140,11 @@ object AppBuilder {
     val pullRequestConfigProvider = PullRequestConfigProvider(repoConfig.pullRequests, dependencyKinds)
     val postUpdateHookProvider = PostUpdateHookProvider(repoConfig.postUpdateHooks, dependencyKinds)
 
-    val textFileResolver = TextFileResolver(
+    val textFileResolver = DefaultTextFileResolver(
       searchPatternProvider,
       fileFinder,
     )
+    bzlModDataExtractor.setFileResolver(textFileResolver)
 
     val pullRequestsLimitsProvider = PullRequestsLimitsProvider(
       repoConfig.pullRequests,
@@ -155,6 +173,7 @@ object AppBuilder {
       textFileResolver,
       pullRequestManager,
       appConfig.workspaceRoot,
+      analyzeOnly,
     )
   }
 }

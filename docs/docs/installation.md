@@ -26,16 +26,16 @@ on:
   schedule:
     - cron: '30 5 * * *' # runs every day at 5:30 am
 
-  jobs:
-    bazel-steward:
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v2
-          with:
-            fetch-depth: 0
-        - uses: VirtusLab/bazel-steward@latest
-          with:
-            github-personal-token: 'XXXXXXXXXXXXXXXXXX' # used for triggering workflows, read below
+jobs:
+  bazel-steward:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: VirtusLab/bazel-steward@...
+        with:
+          github-personal-token: 'XXXXXXXXXXXXXXXXXX' # used for triggering workflows, read below
 ```
 
 Make sure to allow Github Actions to create pull requests and give it write access so that Bazel Steward can push branches. You can find these settings
@@ -109,13 +109,13 @@ Bazel Steward is published to Maven Central under `org.virtuslab:bazel-steward`.
 To easily run it, use [Coursier](https://get-coursier.io/docs/cli-installation).
 
 ```
-coursier launch org.virtuslab:bazel-steward:1.0.0 --main org.virtuslab.bazelsteward.app.Main -- --help
+coursier launch org.virtuslab:bazel-steward:1.7.1 --main org.virtuslab.bazelsteward.app.Main -- --help
 ```
 
 ## GitHub Releases
 Bazel Steward publishes a fat JAR under GitHub Releases. The same JAR is also used in GitHub Actions. You can simply download it and run using the `java` command.
 
 ```
-wget https://github.com/VirtusLab/bazel-steward/releases/download/v1.0.0/bazel-steward.jar
+wget https://github.com/VirtusLab/bazel-steward/releases/download/v1.5.0/bazel-steward.jar
 java -jar bazel-steward.jar --help
 ```

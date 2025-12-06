@@ -6,7 +6,7 @@ import org.virtuslab.bazelsteward.core.PathPattern
 import org.virtuslab.bazelsteward.core.library.Library
 import org.virtuslab.bazelsteward.core.library.Version
 import org.virtuslab.bazelsteward.core.replacement.PythonFunctionCallHeuristic
-import org.virtuslab.bazelsteward.core.replacement.VersionOnlyHeuristic
+import org.virtuslab.bazelsteward.core.replacement.VersionOnlyInStringLiteralHeuristic
 import org.virtuslab.bazelsteward.core.replacement.VersionReplacementHeuristic
 import org.virtuslab.bazelsteward.core.replacement.WholeLibraryHeuristic
 import java.nio.file.Path
@@ -35,13 +35,15 @@ class MavenDependencyKind(
   override val defaultSearchPatterns: List<PathPattern> = listOf(
     PathPattern.Glob("**/BUILD{,.bazel}"),
     PathPattern.Glob("**/*.bzl"),
+    PathPattern.Exact("MODULE.bazel"),
+    PathPattern.Exact("WORKSPACE.bzlmod"),
     PathPattern.Exact("WORKSPACE.bazel"),
     PathPattern.Exact("WORKSPACE"),
   )
 
   override val defaultVersionReplacementHeuristics: List<VersionReplacementHeuristic> = listOf(
     WholeLibraryHeuristic,
-    VersionOnlyHeuristic,
     PythonFunctionCallHeuristic,
+    VersionOnlyInStringLiteralHeuristic,
   )
 }

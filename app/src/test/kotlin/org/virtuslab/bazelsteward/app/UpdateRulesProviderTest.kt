@@ -9,6 +9,9 @@ import org.virtuslab.bazelsteward.bazel.rules.BazelRulesExtractor
 import org.virtuslab.bazelsteward.bazel.rules.GithubRulesResolver
 import org.virtuslab.bazelsteward.bazel.version.BazelUpdater
 import org.virtuslab.bazelsteward.bazel.version.BazelVersionDependencyKind
+import org.virtuslab.bazelsteward.bzlmod.BzlModDataExtractor
+import org.virtuslab.bazelsteward.bzlmod.BzlModDependencyKind
+import org.virtuslab.bazelsteward.bzlmod.BzlModRepository
 import org.virtuslab.bazelsteward.config.repo.RepoConfigParser
 import org.virtuslab.bazelsteward.core.DependencyKind
 import org.virtuslab.bazelsteward.core.common.PinningStrategy
@@ -29,7 +32,7 @@ class UpdateRulesProviderTest {
 
     val result = rulesProvider.resolveForLibrary(library)
 
-    result.bumpingStrategy shouldBe BumpingStrategy.Patch
+    result.bumpingStrategy shouldBe BumpingStrategy.Minimal
   }
 
   @Test
@@ -63,7 +66,7 @@ class UpdateRulesProviderTest {
     fun shouldApplyGeneralRules(library: Library) {
       val rules = rulesProvider.resolveForLibrary(library)
       rules.pinningStrategy shouldBe PinningStrategy.None
-      rules.bumpingStrategy shouldBe BumpingStrategy.Patch
+      rules.bumpingStrategy shouldBe BumpingStrategy.Minimal
       rules.versioningSchema shouldBe VersioningSchema.SemVer
     }
 
@@ -80,7 +83,8 @@ class UpdateRulesProviderTest {
     val workspaceRoot = Paths.get(".")
     return listOf(
       BazelVersionDependencyKind(BazelUpdater()),
-      MavenDependencyKind(MavenDataExtractor(workspaceRoot), MavenRepository()),
+      MavenDependencyKind(MavenDataExtractor(workspaceRoot, "maven"), MavenRepository()),
+      BzlModDependencyKind(BzlModDataExtractor(workspaceRoot), BzlModRepository()),
       BazelRulesDependencyKind(BazelRulesExtractor(), GithubRulesResolver(GitHub.connectAnonymously())),
     )
   }

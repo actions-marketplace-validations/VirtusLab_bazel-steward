@@ -19,6 +19,8 @@ data class RepoConfig(
   val pullRequests: List<PullRequestsConfig> = emptyList(),
   @JsonSetter(nulls = Nulls.AS_EMPTY)
   val postUpdateHooks: List<PostUpdateHooksConfig> = emptyList(),
+  @JsonSetter(nulls = Nulls.AS_EMPTY)
+  val maven: MavenConfig? = null,
 ) {
   fun withFallback(fallback: RepoConfig): RepoConfig {
     return RepoConfig(
@@ -26,6 +28,7 @@ data class RepoConfig(
       searchPaths = searchPaths + fallback.searchPaths,
       pullRequests = pullRequests + fallback.pullRequests,
       postUpdateHooks = postUpdateHooks + fallback.postUpdateHooks,
+      maven = maven ?: fallback.maven,
     )
   }
 }
@@ -69,6 +72,7 @@ data class PullRequestsConfig(
   override val dependencies: List<DependencyNameFilter> = emptyList(),
   val title: String? = null,
   val body: String? = null,
+  val commitMessage: String? = null,
   @JsonSetter(nulls = Nulls.AS_EMPTY)
   @JsonDeserialize(using = ListOrItemDeserializer::class)
   val labels: List<String> = emptyList(),
@@ -93,3 +97,8 @@ data class PostUpdateHooksConfig(
   val runFor: HookRunFor? = null,
   val commitMessage: String? = null,
 ) : DependencyFilter
+
+data class MavenConfig(
+  @JsonSetter(nulls = Nulls.AS_EMPTY)
+  val repositoryName: String = "maven",
+)
